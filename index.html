@@ -1,0 +1,296 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Coronary Z-score calculator</title>
+<style>
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  background: #f1f6f7;
+  color: #162f40;
+  font: clamp(16px, 1.45vw, 24px)/1.4 "Segoe UI", system-ui, sans-serif;
+}
+main {
+  padding: 5vh 4vw;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 4vh 2vw;
+}
+h1 {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 64px);
+  line-height: 1.15;
+  letter-spacing: -.04em;
+}
+form, #results {
+  min-width: 0;
+  padding: 2.5vw;
+  border-radius: 20px;
+  border: 1px solid #d7e4e7;
+  background: white;
+}
+form { display: grid; align-content: space-between; gap: 2vh }
+.fields, .actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.4vw }
+label, th { font-weight: 600 }
+input, select, button {
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: white;
+  padding: 0 .8em;
+  border: 1px solid #a9bec7;
+  border-radius: 10px;
+  height: clamp(50px, 8vh, 100px);
+}
+input, select { display: block; width: 100%; margin-top: 6px }
+select, button { cursor: pointer }
+input:hover, select:hover { border-color: #668d96 }
+:focus-visible { outline: 3px solid #86dbce; outline-offset: 2px }
+.actions { grid-template-columns: 1fr auto; gap: 10px }
+button { font-weight: 600; padding: 0 24px }
+button:hover { background: #f0f6f7 }
+button[type=submit] { color: white; background: #006e64; border-color: transparent }
+button[type=submit]:hover { background: #00564f }
+p { margin: 0; color: #506875; font-size: .9em }
+table { height: 100%; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { padding: .75em .55em; text-align: right }
+th { background: #eff5f6; color: #405966 }
+th:first-child, td:first-child { text-align: left }
+tbody tr + tr { border-top: 1px solid #e1eaec }
+td:last-child { color: #00685e; font-weight: 700; font-size: 1.3em }
+@media (max-width: 900px) {
+  main { display: block; padding: 4vw }
+  h1 { margin: 2vh 0 3vh }
+  form, #results { padding: 4vw; border-radius: 14px }
+  form { gap: 18px }
+  #results { margin-top: 18px }
+  .fields { gap: 12px }
+  input, select, button { height: 54px }
+}
+@media (max-width: 500px) {
+  main { padding: 20px 16px; background: white }
+  form, #results { padding: 0; border: none }
+  label, th { font-size: 14px }
+  input, select { padding: 0 8px; font-size: 16px }
+  th, td { padding: 12px 5px }
+  td:last-child { font-size: 18px }
+}
+@media (max-width: 359px) {
+  .fields { grid-template-columns: 1fr }
+}
+#results { display: flex; flex-direction: column }
+#results > table { flex: 1; height: auto }
+#comparison { margin-top: 1em }
+#largest { font-size: 1.1em; font-weight: 650; color: #005e55 }
+#agreement { margin: .35em 0 .8em }
+summary { color: #00685e; font-weight: 600; cursor: pointer }
+details table { height: auto; margin: .8em 0; font-size: .88em }
+details td:last-child { font-size: inherit; font-weight: 500; color: #506875 }
+details td.split { color: #94470b; font-weight: 700 }
+details th, details td { padding: .65em .25em }
+@media (max-width: 500px) {
+  details table, details th { font-size: 13px }
+}
+.category {
+  display: block;
+  margin-top: .15em;
+  font-size: clamp(13px, 1.1vw, 19px);
+  line-height: 1.25;
+  font-weight: 500;
+  color: #375567;
+}
+#basis { margin-top: .7em; font-size: .82em }
+@media (max-width: 390px) {
+  #results > table :is(th, td) { padding-inline: 3px }
+  #results > table td:not(:last-child) { font-size: 14px }
+}
+</style>
+<main>
+  <h1>Coronary Z-score calculator</h1>
+  <form autocomplete="off">
+    <div class="fields">
+      <label>Artery
+        <select name="artery"><option>LAD</option><option>LMCA</option><option>RCA</option></select>
+      </label>
+      <label>Inner diameter (mm)<input type="number" inputmode="decimal" name="diameter" required></label>
+    </div>
+    <label>Body surface area (BSA)
+      <select name="method">
+        <option value="size">From height and weight</option>
+        <option value="area">Enter BSA directly</option>
+      </select>
+    </label>
+    <div class="fields">
+      <label>Height (cm)<input type="number" inputmode="decimal" name="height" required></label>
+      <label>Weight (kg)<input type="number" inputmode="decimal" name="weight" required></label>
+      <label hidden>BSA (m²)<input type="number" inputmode="decimal" name="bsa" required disabled></label>
+      <label hidden>DC BSA (m²)<input type="number" inputmode="decimal" name="dc_bsa" placeholder="Optional" disabled></label>
+    </div>
+    <p id="hint"></p>
+    <div class="actions">
+      <button type="submit">Calculate</button>
+      <button type="reset">Clear</button>
+    </div>
+  </form>
+  <div aria-live="polite" id="results">
+    <table>
+      <thead><tr><th>Model</th><th>BSA (m²)</th><th>Z-score<span class="category">AHA 2017 category</span></th></tr></thead>
+      <tbody>
+        <tr><td>Boston</td><td>—</td><td>—</td></tr>
+        <tr><td>Montreal</td><td>—</td><td>—</td></tr>
+        <tr><td>PHN</td><td>—</td><td>—</td></tr>
+        <tr><td>DC</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p id="basis" hidden>Categories use the current diameter and unrounded Z-score only.</p>
+    <section id="comparison" hidden>
+      <p id="largest"></p>
+      <p id="agreement"></p>
+      <details>
+        <summary>Compare all six pairs</summary>
+        <table>
+          <thead><tr><th>Models</th><th>Absolute Z gap</th><th>Size category</th></tr></thead>
+          <tbody id="pairs"></tbody>
+        </table>
+        <p>Gaps use unrounded scores. Size categories use Z cutoffs of 2, 2.5, 5 and 10. At 8 mm or above, all models use the highest category.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<script>
+// McCrindle (2007), Dallaire & Dahdah (2011), Lopez (2017), Olivieri (2009).
+const models = {
+  LAD:  [[.26108,.37893,-.02852,.01465,.01996],[-.1502,2.2672,.1709,.2293],[1.90,.34],[-1.50927,.41164,.033031]],
+  LMCA: [[.31747,.36008,-.02887,.03040,.01514],[-.1817,2.9238,.1801,.2530],[2.95,.57],[-1.31625,.37442,.028467]],
+  RCA:  [[.26117,.39992,-.02756,.02407,.01597],[-.3039,2.7521,.1626,.2881],[2.32,.55],[-1.46115,.37870,.040172]]
+}
+
+function calculate({artery, diameter, method, height, weight, bsa, dc_bsa}) {
+  const mm = Number(diameter)
+  const h = method === 'size' ? .024265 * height**.3964 * weight**.5378 : Number(bsa)
+  const d = method === 'size' ? .007184 * height**.725 * weight**.425 : Number(dc_bsa || bsa)
+  const [[a,b,c,s,t],[i,j,k,l],[mean,sd],[intercept,slope,mse]] = models[artery]
+  const root = Math.sqrt(h)
+  const scores = [
+    ['Boston', h, (mm - 10*(a*h**b + c)) / (10*(s + t*h))],
+    ['Montreal', h, (mm - (i + j*root)) / (k + l*root)],
+    ['PHN', h, (mm/h**.45 - mean) / sd],
+    ['DC', d, (Math.log(mm/10) - intercept - slope*Math.log(d)) / Math.sqrt(mse)]
+  ]
+  // Match the Python calculator at exact category boundaries.
+  const inverse = [
+    z => 10*(a*h**b + c) + z*10*(s + t*h),
+    z => i + j*root + z*(k + l*root),
+    z => (mean + z*sd)*h**.45,
+    z => 10*Math.exp(intercept + slope*Math.log(d) + z*Math.sqrt(mse))
+  ]
+  return scores.map(([name, area, z], index) => {
+    const boundary = [2, 2.5, 5, 10].find(limit =>
+      Math.abs(z - limit) < 1e-12 && Math.abs(mm - inverse[index](limit)) < 1e-13)
+    return [name, area, boundary ?? z]
+  })
+}
+
+function category(z, mm) {
+  if (mm >= 8 || z >= 10) return 'Large / giant aneurysm'
+  if (z >= 5) return 'Medium aneurysm'
+  if (z >= 2.5) return 'Small aneurysm'
+  if (z >= 2) return 'Dilation only'
+  return 'No involvement'
+}
+
+function comparePairs(scores, mm) {
+  const pairs = []
+  for (const [i, [a, , za]] of scores.entries()) {
+    for (const [b, , zb] of scores.slice(i + 1)) {
+      pairs.push({
+        higher: za >= zb ? a : b,
+        lower: za >= zb ? b : a,
+        gap: Math.abs(za - zb),
+        different: category(za, mm) !== category(zb, mm)
+      })
+    }
+  }
+  return pairs.sort((a, b) => b.gap - a.gap)
+}
+
+function showComparison(scores, diameter) {
+  const pairs = comparePairs(scores, diameter)
+  const {higher, lower, gap} = pairs[0]
+  const count = pairs.filter(pair => pair.different).length
+  const formatGap = value => value > 0 && value < .00005 ? '<0.0001' : value.toFixed(4)
+  document.querySelector('#largest').textContent = gap === 0
+    ? 'All four Z-scores are equal.'
+    : 'Largest gap · ' + higher + ' exceeds ' + lower + ' by ' + formatGap(gap) + '.'
+  document.querySelector('#agreement').textContent = count
+    ? count + ' of 6 pairs fall into different size categories.'
+    : 'All four models agree on the size category.'
+  const body = document.querySelector('#pairs')
+  body.replaceChildren()
+  for (const pair of pairs) {
+    const row = body.insertRow()
+    row.insertCell().textContent = pair.higher + ' / ' + pair.lower
+    row.insertCell().textContent = formatGap(pair.gap)
+    const status = row.insertCell()
+    status.textContent = pair.different ? 'Different' : 'Same'
+    if (pair.different) status.className = 'split'
+  }
+  document.querySelector('#comparison').hidden = false
+}
+
+const form = document.querySelector('form')
+const results = document.querySelectorAll('#results > table tbody tr')
+function displayScores(scores = [], mm) {
+  document.querySelector('#basis').hidden = !scores.length
+  for (const row of results) {
+    const score = scores.find(([model]) => model === row.cells[0].textContent)
+    row.cells[1].textContent = score ? score[1].toFixed(4) : '—'
+    row.cells[2].textContent = score ? score[2].toFixed(4) : '—'
+    if (score) {
+      const label = document.createElement('span')
+      label.className = 'category'
+      label.textContent = category(score[2], mm)
+      row.cells[2].append(label)
+    }
+  }
+}
+const inputs = form.querySelectorAll('input')
+for (const input of inputs) {
+  input.min = '0.0001'
+  input.max = '1000'
+  input.step = 'any'
+}
+function updateFields() {
+  displayScores()
+  document.querySelector('#comparison').hidden = true
+  const size = form.elements.method.value === 'size'
+  for (const input of inputs) {
+    if (input.name === 'diameter') continue
+    input.disabled = ['bsa','dc_bsa'].includes(input.name) === size
+    input.parentElement.hidden = input.disabled
+  }
+  document.querySelector('#hint').textContent = size
+    ? 'DC uses Du Bois BSA. The other models use Haycock BSA.'
+    : 'Leave DC BSA blank to use the same BSA for all four models.'
+}
+form.oninput = updateFields
+form.onreset = () => setTimeout(updateFields, 0)
+updateFields()
+form.onsubmit = event => {
+  event.preventDefault()
+  const rows = calculate(Object.fromEntries(new FormData(form)))
+  displayScores(rows, Number(form.elements.diameter.value))
+  showComparison(rows, Number(form.elements.diameter.value))
+}
+</script>
+</html>
+
+
+
+
