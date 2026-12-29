@@ -120,6 +120,12 @@ details th, details td { padding: .65em .25em }
       </label>
       <label>Inner diameter (mm)<input type="number" inputmode="decimal" name="diameter" required></label>
     </div>
+    <label>Boston and Montreal equations
+      <select name="equations">
+        <option value="figure">Supplied figure as printed</option>
+        <option value="original">McCrindle / Dallaire models</option>
+      </select>
+    </label>
     <label>Body surface area (BSA)
       <select name="method">
         <option value="size">From height and weight</option>
@@ -171,11 +177,20 @@ const models = {
   RCA:  [[.26117,.39992,-.02756,.02407,.01597],[-.3039,2.7521,.1626,.2881],[2.32,.55],[-1.46115,.37870,.040172]]
 }
 
-function calculate({artery, diameter, method, height, weight, bsa, dc_bsa}) {
+// Literal transcription of the supplied figure. Positive mean intercepts
+// implement the printed subtraction of the constant in each numerator.
+const figureModels = {
+  LAD:  [[.2452,.41217,.01156,.01707,.01453],[.1502,2.2672,.1709,.2293]],
+  LMCA: [[.31471,.36783,.02449,.02974,.01649],[.1817,2.9238,.1801,.2530]],
+  RCA:  [[.2475,.44618,.01082,.02572,.01336],[.3039,2.7521,.1626,.2881]]
+}
+
+function calculate({artery, diameter, method, height, weight, bsa, dc_bsa, equations = 'figure'}) {
   const mm = Number(diameter)
   const h = method === 'size' ? .024265 * height**.3964 * weight**.5378 : Number(bsa)
   const d = method === 'size' ? .007184 * height**.725 * weight**.425 : Number(dc_bsa || bsa)
-  const [[a,b,c,s,t],[i,j,k,l],[mean,sd],[intercept,slope,mse]] = models[artery]
+  const [[a,b,c,s,t],[i,j,k,l]] = equations === 'figure' ? figureModels[artery] : models[artery]
+  const [, , [mean,sd],[intercept,slope,mse]] = models[artery]
   const root = Math.sqrt(h)
   const scores = [
     ['Boston', h, (mm - 10*(a*h**b + c)) / (10*(s + t*h))],
@@ -183,7 +198,7 @@ function calculate({artery, diameter, method, height, weight, bsa, dc_bsa}) {
     ['PHN', h, (mm/h**.45 - mean) / sd],
     ['DC', d, (Math.log(mm/10) - intercept - slope*Math.log(d)) / Math.sqrt(mse)]
   ]
-  // Match the Python calculator at exact category boundaries.
+  // Stabilize rounding at exact inverse category boundaries for either set.
   const inverse = [
     z => 10*(a*h**b + c) + z*10*(s + t*h),
     z => i + j*root + z*(k + l*root),
@@ -286,10 +301,15 @@ form.onsubmit = event => {
   event.preventDefault()
   const rows = calculate(Object.fromEntries(new FormData(form)))
   displayScores(rows, Number(form.elements.diameter.value))
+  document.querySelector('#basis').textContent = form.elements.equations.value === 'figure'
+    ? 'Figure reproduction only. Boston coefficients and Montreal signs differ from the original models. Categories use this measurement only.'
+    : 'McCrindle and Dallaire equations. Categories use this measurement only.'
   showComparison(rows, Number(form.elements.diameter.value))
 }
 </script>
 </html>
+
+
 
 
 
