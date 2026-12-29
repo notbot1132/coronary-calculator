@@ -120,12 +120,6 @@ details th, details td { padding: .65em .25em }
       </label>
       <label>Inner diameter (mm)<input type="number" inputmode="decimal" name="diameter" required></label>
     </div>
-    <label>Boston and Montreal equations
-      <select name="equations">
-        <option value="figure">Supplied figure as printed</option>
-        <option value="original">McCrindle / Dallaire models</option>
-      </select>
-    </label>
     <label>Body surface area (BSA)
       <select name="method">
         <option value="size">From height and weight</option>
@@ -154,7 +148,7 @@ details th, details td { padding: .65em .25em }
         <tr><td>DC</td><td>—</td><td>—</td></tr>
       </tbody>
     </table>
-    <p id="basis" hidden>Categories use the current diameter and unrounded Z-score only.</p>
+    <p id="basis" hidden>Formulas reproduced as printed in the figure. Boston coefficients and Montreal signs differ from the original models. Categories use this measurement only.</p>
     <section id="comparison" hidden>
       <p id="largest"></p>
       <p id="agreement"></p>
@@ -170,27 +164,18 @@ details th, details td { padding: .65em .25em }
   </div>
 </main>
 <script>
-// McCrindle (2007), Dallaire & Dahdah (2011), Lopez (2017), Olivieri (2009).
+// Boston, Montreal, PHN and DC coefficients as printed in the supplied figure.
 const models = {
-  LAD:  [[.26108,.37893,-.02852,.01465,.01996],[-.1502,2.2672,.1709,.2293],[1.90,.34],[-1.50927,.41164,.033031]],
-  LMCA: [[.31747,.36008,-.02887,.03040,.01514],[-.1817,2.9238,.1801,.2530],[2.95,.57],[-1.31625,.37442,.028467]],
-  RCA:  [[.26117,.39992,-.02756,.02407,.01597],[-.3039,2.7521,.1626,.2881],[2.32,.55],[-1.46115,.37870,.040172]]
+  LAD:  [[.2452,.41217,.01156,.01707,.01453],[.1502,2.2672,.1709,.2293],[1.90,.34],[-1.50927,.41164,.033031]],
+  LMCA: [[.31471,.36783,.02449,.02974,.01649],[.1817,2.9238,.1801,.2530],[2.95,.57],[-1.31625,.37442,.028467]],
+  RCA:  [[.2475,.44618,.01082,.02572,.01336],[.3039,2.7521,.1626,.2881],[2.32,.55],[-1.46115,.37870,.040172]]
 }
 
-// Literal transcription of the supplied figure. Positive mean intercepts
-// implement the printed subtraction of the constant in each numerator.
-const figureModels = {
-  LAD:  [[.2452,.41217,.01156,.01707,.01453],[.1502,2.2672,.1709,.2293]],
-  LMCA: [[.31471,.36783,.02449,.02974,.01649],[.1817,2.9238,.1801,.2530]],
-  RCA:  [[.2475,.44618,.01082,.02572,.01336],[.3039,2.7521,.1626,.2881]]
-}
-
-function calculate({artery, diameter, method, height, weight, bsa, dc_bsa, equations = 'figure'}) {
+function calculate({artery, diameter, method, height, weight, bsa, dc_bsa}) {
   const mm = Number(diameter)
   const h = method === 'size' ? .024265 * height**.3964 * weight**.5378 : Number(bsa)
   const d = method === 'size' ? .007184 * height**.725 * weight**.425 : Number(dc_bsa || bsa)
-  const [[a,b,c,s,t],[i,j,k,l]] = equations === 'figure' ? figureModels[artery] : models[artery]
-  const [, , [mean,sd],[intercept,slope,mse]] = models[artery]
+  const [[a,b,c,s,t],[i,j,k,l],[mean,sd],[intercept,slope,mse]] = models[artery]
   const root = Math.sqrt(h)
   const scores = [
     ['Boston', h, (mm - 10*(a*h**b + c)) / (10*(s + t*h))],
@@ -198,7 +183,7 @@ function calculate({artery, diameter, method, height, weight, bsa, dc_bsa, equat
     ['PHN', h, (mm/h**.45 - mean) / sd],
     ['DC', d, (Math.log(mm/10) - intercept - slope*Math.log(d)) / Math.sqrt(mse)]
   ]
-  // Stabilize rounding at exact inverse category boundaries for either set.
+  // Stabilize rounding at exact inverse category boundaries.
   const inverse = [
     z => 10*(a*h**b + c) + z*10*(s + t*h),
     z => i + j*root + z*(k + l*root),
@@ -301,13 +286,11 @@ form.onsubmit = event => {
   event.preventDefault()
   const rows = calculate(Object.fromEntries(new FormData(form)))
   displayScores(rows, Number(form.elements.diameter.value))
-  document.querySelector('#basis').textContent = form.elements.equations.value === 'figure'
-    ? 'Figure reproduction only. Boston coefficients and Montreal signs differ from the original models. Categories use this measurement only.'
-    : 'McCrindle and Dallaire equations. Categories use this measurement only.'
   showComparison(rows, Number(form.elements.diameter.value))
 }
 </script>
 </html>
+
 
 
 
